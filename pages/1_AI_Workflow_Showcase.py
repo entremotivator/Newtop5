@@ -2,7 +2,7 @@ import streamlit as st
 import json
 import os
 
-# --- Page Configuration ---
+# Page configuration
 st.set_page_config(
     page_title="AI Workflow Showcase",
     page_icon="⚙️",
@@ -10,7 +10,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# --- Custom Styling ---
+# Custom CSS for better styling
 st.markdown("""
 <style>
     .main-header {
@@ -84,26 +84,42 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# --- Load Workflow Data ---
+# --- SAFE WORKFLOW LOADING ---
 def load_workflow_data():
-    """Load the workflow JSON data safely."""
+    """Safely load workflow.json and handle invalid escape sequences."""
     workflow_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "workflow.json")
+    
     if not os.path.exists(workflow_path):
         st.warning("⚠️ workflow.json not found in the parent directory.")
         return {"name": "Untitled Workflow", "nodes": [], "id": "N/A", "versionId": "N/A", "active": False}
-    with open(workflow_path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    
+    try:
+        with open(workflow_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except json.JSONDecodeError as e:
+        st.error(f"❌ JSON decoding error: {e}")
+        st.info("Attempting to auto-fix invalid escape sequences...")
+        
+        with open(workflow_path, "r", encoding="utf-8") as f:
+            raw = f.read()
+        # Auto-fix by escaping backslashes
+        fixed = raw.replace("\\", "\\\\")
+        try:
+            return json.loads(fixed)
+        except json.JSONDecodeError as e2:
+            st.error(f"🚫 Still invalid JSON after fix attempt: {e2}")
+            return {"name": "Corrupted Workflow", "nodes": [], "id": "N/A", "versionId": "N/A", "active": False}
 
 
 def extract_description(workflow_data):
     """Extract description from Sticky Note node."""
-    for node in workflow_data.get("nodes", []):
-        if node.get("name") == "Sticky Note" and "content" in node.get("parameters", {}):
-            return node["parameters"]["content"]
+    for node in workflow_data.get('nodes', []):
+        if node.get('name') == 'Sticky Note' and 'content' in node.get('parameters', {}):
+            return node['parameters']['content']
     return "No description provided."
 
 
-# --- Main App ---
+# --- MAIN APP ---
 def main():
     # Header
     st.markdown("""
@@ -113,42 +129,38 @@ def main():
     </div>
     """, unsafe_allow_html=True)
     
-    # Load Workflow
+    # Load workflow safely
     workflow_data = load_workflow_data()
-    workflow_name = workflow_data.get("name", "Untitled Workflow")
+    workflow_name = workflow_data.get('name', 'Untitled Workflow')
     description = extract_description(workflow_data)
     
-    # Workflow Card
+    # Workflow card
     st.markdown('<div class="workflow-card">', unsafe_allow_html=True)
+    
+    # Workflow title
     st.markdown(f'<div class="workflow-title">{workflow_name}</div>', unsafe_allow_html=True)
     
-    # Two-column layout
+    # Two columns
     col1, col2 = st.columns([1, 1])
     
     with col1:
-        # Image section
         st.markdown('<div class="image-container">', unsafe_allow_html=True)
         st.markdown("### 🤖 AI Employee Automation")
+        
         image_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "product_image.webp")
         if os.path.exists(image_path):
             st.image(image_path, use_container_width=True, caption="AI-Powered Workflow Automation")
         else:
-            st.info("🖼️ Product image will be displayed here.")
+            st.info("🖼️ Product image will be displayed here")
         st.markdown('</div>', unsafe_allow_html=True)
     
     with col2:
-        # Workflow Overview
+        # Description sections
         st.markdown('<div class="description-box">', unsafe_allow_html=True)
         st.markdown('<div class="description-title">📝 Workflow Overview</div>', unsafe_allow_html=True)
-        st.markdown(
-            f'<div class="description-content">'
-            f"This **{workflow_name}** is an advanced automation solution designed to streamline your business processes. "
-            f"Leveraging the power of AI and intelligent automation, this workflow connects multiple services to automate repetitive tasks, "
-            f"saving time and reducing manual errors while improving overall efficiency."
-            f'</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="description-content">This {workflow_name} is an advanced automation solution designed to streamline your business processes. Leveraging AI and intelligent automation, it connects multiple services to automate repetitive tasks, saving you time and reducing manual errors.</div>', unsafe_allow_html=True)
         st.markdown('</div>', unsafe_allow_html=True)
         
-        # Setup Instructions
         st.markdown('<div class="description-box">', unsafe_allow_html=True)
         st.markdown('<div class="description-title">🚀 Setup Instructions</div>', unsafe_allow_html=True)
         st.markdown(f'<div class="description-content">{description}</div>', unsafe_allow_html=True)
@@ -156,26 +168,24 @@ def main():
     
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # Workflow Statistics
+    # Stats
     st.markdown("---")
     st.markdown("### 📊 Workflow Statistics")
-    
     col_stat1, col_stat2, col_stat3, col_stat4 = st.columns(4)
     with col_stat1:
-        st.metric("Total Nodes", len(workflow_data.get("nodes", [])))
+        st.metric("Total Nodes", len(workflow_data.get('nodes', [])))
     with col_stat2:
-        st.metric("Workflow ID", (workflow_data.get("id", "N/A") or "")[:8] + "...")
+        st.metric("Workflow ID", workflow_data.get('id', 'N/A')[:8] + "...")
     with col_stat3:
-        active_status = "Active" if workflow_data.get("active", False) else "Inactive"
-        st.metric("Status", active_status)
+        st.metric("Status", "Active" if workflow_data.get('active', False) else "Inactive")
     with col_stat4:
-        st.metric("Version", (workflow_data.get("versionId", "N/A") or "")[:8] + "...")
+        st.metric("Version", workflow_data.get('versionId', 'N/A')[:8] + "...")
     
-    # Download Section
+    # Download section
     st.markdown("---")
     st.markdown('<div class="download-section">', unsafe_allow_html=True)
     st.markdown("### 📥 Download Workflow")
-    st.markdown("Click below to download the complete workflow JSON file and import it into your n8n instance.", unsafe_allow_html=True)
+    st.markdown("Click below to download the complete workflow JSON file for import into n8n.", unsafe_allow_html=True)
     
     workflow_json = json.dumps(workflow_data, indent=2)
     col_download1, col_download2, col_download3 = st.columns([1, 2, 1])
@@ -198,6 +208,5 @@ def main():
     """, unsafe_allow_html=True)
 
 
-# --- Run App ---
 if __name__ == "__main__":
     main()
